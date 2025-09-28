@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Notes & Tasks — PWA Demo</title>
+  <meta name="theme-color" content="#0f1724" />
+  <meta name="description" content="A fast, responsive Notes & Tasks progressive web app built with plain HTML/CSS/JS." />
+
+  <style>
+    /* ---------- CSS ---------- */
+    :root{
+      --bg:#071126; --card:#0f1724; --muted:#9aa4b2; --accent:#7c3aed;
+      --accent-2:#06b6d4; --radius:12px; --gap:1rem;
+      --text:#e6eef8; --danger:#ef4444;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+      background:linear-gradient(180deg,var(--bg), #042034 60%);
+      color:var(--text); padding:1rem; display:flex; flex-direction:column; gap:var(--gap);
+    }
+    .site-header{display:flex; justify-content:space-between; align-items:center; gap:1rem}
+    .brand h1{margin:0; font-size:1.2rem}
+    .muted{color:var(--muted); font-size:0.9rem}
+    .header-actions{display:flex; gap:0.5rem; align-items:center}
+    .header-actions input[type=search]{padding:0.6rem 0.75rem; border-radius:10px; border:0; width:220px; background:rgba(255,255,255,0.03); color:var(--text)}
+    button{cursor:pointer}
+    .primary{background:linear-gradient(90deg,var(--accent),var(--accent-2)); border:0; color:#fff; padding:0.6rem 0.85rem; border-radius:10px}
+    .danger{background:transparent; border:1px solid rgba(255,255,255,0.06); color:var(--danger)}
+    .layout{display:grid; grid-template-columns:260px 1fr; gap:1rem; align-items:start}
+    .sidebar{background:rgba(255,255,255,0.02); padding:1rem; border-radius:12px}
+    .content{display:flex; flex-direction:column; gap:1rem}
+    .list{display:grid; gap:0.8rem; grid-template-columns: repeat(auto-fit,minmax(260px,1fr))}
+    .note{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent); padding:0.9rem; border-radius:10px; box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+    .note-head{display:flex; justify-content:space-between; gap:0.5rem; align-items:center}
+    .note-title{margin:0; font-size:1rem}
+    .note-body{color:var(--muted); margin:0.6rem 0 0}
+    .note-actions button{background:transparent; border:0; color:var(--muted); font-size:1rem}
+    .editor{background:rgba(255,255,255,0.02); padding:1rem; border-radius:12px; display:none}
+    .editor input, .editor textarea{width:100%; padding:0.6rem; border-radius:8px; border:0; margin-top:0.5rem; background:rgba(255,255,255,0.02); color:var(--text)}
+    .meta{display:flex; gap:1rem; align-items:center; margin-top:0.5rem}
+    .editor-actions{display:flex; gap:0.5rem; justify-content:flex-end; margin-top:0.8rem}
+    .tag-list{display:flex; gap:0.5rem; flex-wrap:wrap}
+    .tag{background:rgba(255,255,255,0.03); padding:0.3rem 0.6rem; border-radius:999px; font-size:0.85rem; color:var(--muted)}
+    .sidebar-footer{margin-top:1rem; font-size:0.85rem}
+    @media (max-width: 900px){
+      .layout{grid-template-columns:1fr; align-items:stretch}
+      .sidebar{order:2}
+      .content{order:1}
+      .header-actions input[type=search]{width:120px}
+    }
+    @media (prefers-reduced-motion: reduce){
+      *{transition:none !important}
+    }
+  </style>
+</head>
+<body>
+  <!-- ---------- HTML ---------- -->
+  <header class="site-header">
+    <div class="brand">
+      <h1>Notes & Tasks</h1>
+      <small class="muted">Fast • Responsive • Offline-ready</small>
+    </div>
+    <nav class="header-actions" aria-label="Main">
+      <input id="search" type="search" placeholder="Search notes..." aria-label="Search notes" />
+      <button id="newNote" class="primary">+ New</button>
+      <button id="syncBtn" title="Sync (demo)">⤴</button>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section>
+        <h3>Filters</h3>
+        <div class="filters">
+          <button data-filter="all" class="active">All</button>
+          <button data-filter="notes">Notes</button>
+          <button data-filter="tasks">Tasks</button>
+          <button data-filter="starred">Starred</button>
+        </div>
+      </section>
+      <section>
+        <h3>Tags</h3>
+        <div id="tags" class="tag-list" aria-live="polite"></div>
+      </section>
+      <footer class="sidebar-footer">
+        <small class="muted">Offline-ready. Use the app anywhere.</small>
+      </footer>
+    </aside>
+
+    <section class="content">
+      <div id="list" class="list" aria-live="polite"></div>
+      <div id="editor" class="editor" aria-hidden="true">
+        <form id="noteForm" autocomplete="off">
+          <input id="title" name="title" placeholder="Title" required />
+          <textarea id="body" name="body" placeholder="Write your note or task here..." rows="8"></textarea>
+          <div class="meta">
+            <label><input id="isTask" type="checkbox" /> Task</label>
+            <label><input id="isStarred" type="checkbox" /> Starred</label>
+            <input id="tagsInput" placeholder="Add tags (comma separated)" />
+          </div>
+          <div class="editor-actions">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" id="cancelEdit">Cancel</button>
+            <button type="button" id="deleteNote" class="danger" hidden>Delete</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <template id="noteTpl">
+    <article class="note">
+      <div class="note-head">
+        <h4 class="note-title"></h4>
+        <div class="note-actions">
+          <button class="star" title="Toggle star" aria-label="Toggle star">☆</button>
+          <button class="edit" title="Edit" aria-label="Edit">✎</button>
+        </div>
+      </div>
+      <p class="note-body"></p>
+      <div class="meta-row">
+        <div class="tags"></div>
+        <time class="note-time"></time>
+      </div>
+    </article>
+  </template>
+
+  <!-- ---------- JavaScript ---------- -->
+  <script>
+    // Entire app.js inline
+    const DB_NAME = 'notes-pwa'; const DB_STORE = 'items'; const DB_VERSION = 1;
+    const useIndexedDB = 'indexedDB' in window;
+    const DOM = {
+      list: document.getElementById('list'), newNote: document.getElementById('newNote'),
+      noteForm: document.getElementById('noteForm'), editor: document.getElementById('editor'),
+      title: document.getElementById('title'), body: document.getElementById('body'),
+      isTask: document.getElementById('isTask'), isStarred: document.getElementById('isStarred'),
+      tagsInput: document.getElementById('tagsInput'), cancelEdit: document.getElementById('cancelEdit'),
+      deleteNoteBtn: document.getElementById('deleteNote'), search: document.getElementById('search'),
+      tags: document.getElementById('tags'), filters: document.querySelectorAll('.filters button'),
+      syncBtn: document.getElementById('syncBtn'), noteTpl: document.getElementById('noteTpl')
+    };
+    let editingId = null, items = [], currentFilter='all', db=null;
+
+    function openDB(){return new Promise((res,rej)=>{if(!useIndexedDB) return res(null); const req=indexedDB.open(DB_NAME,DB_VERSION);
+      req.onupgradeneeded=e=>{const idb=e.target.result;if(!idb.objectStoreNames.contains(DB_STORE))idb.createObjectStore(DB_STORE,{keyPath:'id'});};
+      req.onsuccess=e=>{db=e.target.result;res(db)}; req.onerror=e=>rej(e)});}
+    function idbPut(item){if(!db)return fallbackPut(item); return new Promise((res,rej)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).put(item);tx.oncomplete=()=>res(item);tx.onerror=e=>rej(e);});}
+    function idbGetAll(){if(!db)return fallbackGetAll(); return new Promise((res,rej)=>{const tx=db.transaction(DB_STORE,'readonly');const q=tx.objectStore(DB_STORE).getAll();q.onsuccess=()=>res(q.result);q.onerror=e=>rej(e)});}
+    function idbDelete(id){if(!db)return fallbackDelete(id); return new Promise((res,rej)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).delete(id);tx.oncomplete=()=>res();tx.onerror=e=>rej(e)});}
+    const FALLBACK_KEY='notes-pwa-fallback';
+    function fallbackPut(item){const arr=JSON.parse(localStorage.getItem(FALLBACK_KEY)||'[]');const idx=arr.findIndex(a=>a.id===item.id); if(idx>=0)arr[idx]=item; else arr.push(item); localStorage.setItem(FALLBACK_KEY,JSON.stringify(arr)); return Promise.resolve(item);}
+    function fallbackGetAll(){return Promise.resolve(JSON.parse(localStorage.getItem(FALLBACK_KEY)||'[]'));}
+    function fallbackDelete(id){const arr=JSON.parse(localStorage.getItem(FALLBACK_KEY)||'[]').filter(a=>a.id!==id);localStorage.setItem(FALLBACK_KEY,JSON.stringify(arr));return Promise.resolve();}
+    function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+    function timeAgo(ts){const d=Date.now()-ts;if(d<60000)return'just now';if(d<3600000)return Math.round(d/60000)+'m';if(d<86400000)return Math.round(d/3600000)+'h';return Math.round(d/86400000)+'d';}
+    function debounce(fn,wait=220){let t;return(...args)=>{clearTimeout(t);t=setTimeout(()=>fn(...args),wait);};}
+    async function init(){await openDB().catch(()=>{});items=await idbGetAll();render();bind();registerSW();}
+    function bind(){DOM.newNote.addEventListener('click',createNew);DOM.noteForm.addEventListener('submit',onSubmit);
+      DOM.cancelEdit.addEventListener('click',closeEditor);DOM.deleteNoteBtn.addEventListener('click',onDelete);
+      DOM.search.addEventListener('input',debounce(onSearch,220));DOM.filters.forEach(btn=>btn.addEventListener('click',onFilter));
+      DOM.syncBtn.addEventListener('click',()=>alert('Demo sync — no backend'));document.addEventListener('keydown',e=>{if(e.key==='Escape')closeEditor();});}
+    function render(){window.requestAnimationFrame(()=>{const q=DOM.search.value.trim().toLowerCase();
+      const filtered=items.filter(i=>{if(currentFilter==='notes'&&i.isTask)return false;if(currentFilter==='tasks'&&!i.isTask)return false;if(currentFilter==='starred'&&!i.isStarred)return false;if(q&&!((i.title||'').toLowerCase().includes(q)||(i.body||'').toLowerCase().includes(q)||(i.tags||[]).join(' ').includes(q)))return false;return true;}).sort((a,b)=>b.updated-a.updated);
+      DOM.list.innerHTML='';if(!filtered.length){DOM.list.innerHTML='<div class="note"><p class="note-body muted">No items yet — create one.</p></div>';refreshTags();return;}
+      const frag=document.createDocumentFragment(),tpl=DOM.noteTpl.content;
+      filtered.forEach(item=>{const node=tpl.cloneNode(true),art=node.querySelector('.note');art.dataset.id=item.id;
+        art.querySelector('.note-title').textContent=item.title|| (item.isTask?'Untitled Task':'Untitled Note');
+        art.querySelector('.note-body').textContent=item.body.slice(0,160);art.querySelector('.note-time').textContent=timeAgo(item.updated);
+        const starBtn=art.querySelector('.star');starBtn.textContent=item.isStarred?'★':'☆';starBtn.addEventListener('click',e=>{e.stopPropagation();toggleStar(item.id);});
+        art.querySelector('.edit').addEventListener('click',e=>{e.stopPropagation();openEditor(item.id);});
+        const tagWrap=art.querySelector('.tags');(item.tags||[]).slice(0,3).forEach(t=>{const s=document.createElement('span');s.className='tag';s.textContent=t;tagWrap.appendChild(s);});
+        art.addEventListener('click',()=>openEditor(item.id));frag.appendChild(node);});
+      DOM.list.appendChild(frag);refreshTags();});}
+    function refreshTags(){const all=new Set();items.forEach(i=>(i.tags||[]).forEach(t=>all.add(t)));DOM.tags.innerHTML='';if(!all.size){DOM.tags.textContent='No tags yet';return;}all.forEach(t=>{const b=document.createElement('button');b.className='tag';b.textContent=t;b.addEventListener('click',()=>{DOM.search.value=t;onSearch();});DOM.tags.appendChild(b);});}
+    function createNew(){editingId=null;DOM.noteForm.reset();DOM.deleteNoteBtn.hidden=true;openEditorUI();}
+    function openEditor(id){editingId=id;const item=items.find(i=>i.id===id);if(!item)return;DOM.title.value=item.title;DOM.body.value=item.body;DOM.isTask.checked=!!item.isTask;DOM.isStarred.checked=!!item.isStarred;DOM.tagsInput.value=(item.tags||[]).join(', ');DOM.deleteNoteBtn.hidden=false;openEditorUI();}
+    function openEditorUI(){DOM.editor.style.display='block';DOM.editor.setAttribute('aria-hidden','false');DOM.title.focus();}
+    function closeEditor(){editingId=null;DOM.noteForm.reset();DOM.editor.style.display='none';DOM.editor.setAttribute('aria-hidden','true');}
+    async function onSubmit(e){e.preventDefault();const id=editingId||uid();const payload={id,title:DOM.title.value.trim(),body:DOM.body.value.trim(),isTask:DOM.isTask.checked,isStarred:DOM.isStarred.checked,tags:DOM.tagsInput.value.split(',').map(s=>s.trim()).filter(Boolean),updated:Date.now()};items=items.filter(i=>i.id!==id);items.push(payload);await idbPut(payload);render();closeEditor();}
+    async function onDelete(){if(!editingId)return;if(!confirm('Delete this note?'))return;items=items.filter(i=>i.id!==editingId);await idbDelete(editingId);closeEditor();render();}
+    function toggleStar(id){const idx=items.findIndex(i=>i.id===id);if(idx===-1)return;items[idx].isStarred=!items[idx].isStarred;items[idx].updated=Date.now();idbPut(items[idx]);render();}
+    function onSearch(){render();}
+    function onFilter(e){DOM.filters.forEach(b=>b.classList.remove('active'));e.currentTarget.classList.add('active');currentFilter=e.currentTarget.dataset.filter;render();}
+    function registerSW(){if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(err=>console.warn('SW failed',err));}}
+    init();
+  </script>
+
+  <!-- ---------- Inline Service Worker via Blob ---------- -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      const swCode = `
+        const CACHE_NAME='notes-pwa-v1';
+        const PRECACHE=['/'];
+        self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(PRECACHE)));});
+        self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE_NAME).map(k=>caches.delete(k)))));self.clients.claim();});
+        self.addEventListener('fetch',e=>{const url=new URL(e.request.url);if(url.origin!==location.origin)return;
+          if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).then(r=>{const copy=r.clone();caches.open(CACHE_NAME).then(c=>c.put(e.request,copy));return r;}).catch(()=>caches.match('/')));return;}
+          e.respondWith(caches.match(e.request).then(c=>c||fetch(e.request).then(r=>{return caches.open(CACHE_NAME).then(cache=>{cache.put(e.request,r.clone());return r;});}).catch(()=>c)));});
+      `;
+      const blob = new Blob([swCode], {type: 'application/javascript'});
